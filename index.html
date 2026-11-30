@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ニュース理解力トレーナー</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --surface: #fff;
+      --text: #172033;
+      --muted: #667085;
+      --primary: #4f46e5;
+      --primary-soft: #eef2ff;
+      --line: #e6eaf0;
+      --good: #137d55;
+      --bad: #c83e4d;
+      --warn: #9a6700;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 360px; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "Yu Gothic UI", "Hiragino Kaku Gothic ProN", sans-serif; }
+    button, select, textarea, input { font: inherit; }
+    button { cursor: pointer; }
+    .app { width: min(100%, 760px); min-height: 100vh; margin: 0 auto; background: var(--surface); padding-bottom: 82px; }
+    .topbar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; height: 58px; padding: 0 16px; background: rgba(255,255,255,.96); border-bottom: 1px solid var(--line); }
+    .brand { font-weight: 800; }
+    .screen { display: none; padding: 18px 16px 28px; }
+    .screen.active { display: block; }
+    h1, h2, h3, p { margin-top: 0; }
+    h1 { font-size: 24px; margin-bottom: 14px; }
+    h2 { font-size: 20px; margin-bottom: 12px; }
+    .muted { color: var(--muted); }
+    .eyebrow { color: var(--primary); font-size: 13px; font-weight: 800; }
+    .card { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); padding: 16px; margin-bottom: 12px; }
+    .article-card { width: 100%; text-align: left; }
+    .article-card h3 { margin: 8px 0 6px; line-height: 1.45; }
+    .category { display: inline-block; border-radius: 999px; background: var(--primary-soft); color: var(--primary); padding: 4px 9px; font-size: 12px; font-weight: 800; }
+    .meta { display: flex; gap: 10px; flex-wrap: wrap; color: var(--muted); font-size: 13px; }
+    .filter-row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; }
+    .chip { white-space: nowrap; border: 1px solid var(--line); border-radius: 999px; background: #fff; padding: 8px 12px; }
+    .chip.active { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
+    .primary, .secondary, .ghost { min-height: 44px; border-radius: 12px; padding: 10px 14px; border: 1px solid transparent; }
+    .primary { width: 100%; background: var(--primary); color: #fff; font-weight: 800; }
+    .secondary { background: #fff; border-color: var(--line); color: var(--text); }
+    .ghost { background: transparent; color: var(--primary); }
+    .summary { font-size: 17px; line-height: 1.9; }
+    .nav { position: fixed; z-index: 20; left: 50%; bottom: 0; width: min(100%, 760px); transform: translateX(-50%); display: grid; grid-template-columns: repeat(4, 1fr); background: #fff; border-top: 1px solid var(--line); }
+    .nav button { min-height: 68px; border: 0; background: #fff; color: var(--muted); font-size: 12px; }
+    .nav button.active { color: var(--primary); font-weight: 800; }
+    .nav.hidden { display: none; }
+    .progress { height: 8px; border-radius: 999px; overflow: hidden; background: #edf0f5; }
+    .progress > div { height: 100%; width: 100%; background: var(--primary); transition: width .1s linear; }
+    .choices { display: grid; gap: 10px; }
+    .choice { min-height: 52px; text-align: left; border: 1px solid var(--line); border-radius: 12px; background: #fff; padding: 12px; }
+    .choice:active { border-color: var(--primary); }
+    .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .metric { text-align: center; border: 1px solid var(--line); border-radius: 12px; padding: 12px 6px; }
+    .metric strong { display: block; font-size: 20px; }
+    .reason-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .reason-grid button { min-height: 58px; }
+    .reason-grid button.selected, .agree-row button.selected { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
+    .agree-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .result-list { display: grid; gap: 8px; }
+    .result-item { border-left: 4px solid var(--line); padding: 10px 12px; background: #fafbfc; }
+    .result-item.good { border-left-color: var(--good); }
+    .result-item.bad { border-left-color: var(--bad); }
+    .bar-list { display: grid; gap: 10px; }
+    .bar-row { display: grid; grid-template-columns: 75px 1fr 38px; align-items: center; gap: 8px; }
+    .bar-track { height: 10px; background: #edf0f5; border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--primary); }
+    .trend { display: flex; align-items: end; height: 130px; gap: 8px; border-bottom: 1px solid var(--line); }
+    .trend-bar { flex: 1; min-width: 18px; border-radius: 8px 8px 0 0; background: #a5b4fc; }
+    .periods { display: flex; gap: 8px; margin-bottom: 12px; }
+    .banner { position: sticky; top: 58px; z-index: 9; display: none; margin: 8px 16px 0; padding: 10px 12px; border-radius: 10px; background: #fff7e6; color: #7a4e00; border: 1px solid #f1d38a; }
+    .banner.show { display: block; }
+    .chat { display: grid; gap: 8px; max-height: 260px; overflow-y: auto; }
+    .bubble { max-width: 85%; border-radius: 14px; padding: 10px 12px; background: #f1f3f7; }
+    .bubble.user { justify-self: end; background: var(--primary-soft); }
+    textarea, input, select { width: 100%; border: 1px solid var(--line); border-radius: 10px; background: #fff; padding: 11px; }
+    .settings-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .settings-row select { max-width: 160px; }
+    .danger { background: #fff; color: var(--bad); border: 1px solid #efbbc1; }
+    .empty { text-align: center; padding: 30px 12px; color: var(--muted); }
+    @media (min-width: 700px) {
+      body { background: #e9eef6; padding: 16px 0; }
+      .app { min-height: calc(100vh - 32px); border-radius: 18px; overflow: hidden; }
+      .nav { bottom: 16px; border-radius: 0 0 18px 18px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">News Read</div>
+      <button class="ghost" id="backButton" hidden>戻る</button>
+    </header>
+    <div class="banner" id="banner"></div>
+    <main>
+      <section class="screen active" id="home"></section>
+      <section class="screen" id="read"></section>
+      <section class="screen" id="quiz"></section>
+      <section class="screen" id="result"></section>
+      <section class="screen" id="growth"></section>
+      <section class="screen" id="advisor"></section>
+      <section class="screen" id="settings"></section>
+    </main>
+    <nav class="nav" id="nav">
+      <button data-nav="home" class="active">ホーム</button>
+      <button data-nav="growth">成長記録</button>
+      <button data-nav="advisor">アドバイザー</button>
+      <button data-nav="settings">設定</button>
+    </nav>
+  </div>
+
+  <script>
+    const CFG = { wpm: 500, skimFactor: 0.4, longAnswerFactor: 1.5, windowSize: 15, minErrors: 5, primaryMin: 0.40, secondaryMin: 0.30 };
+    const categories = [
+      { id: "economy", name: "経済" },
+      { id: "politics", name: "政治" },
+      { id: "international", name: "国際" },
+      { id: "society", name: "社会" },
+      { id: "science", name: "科学" }
+    ];
+    const articles = [
+      {
+        id: "a1", category: "economy", title: "電気料金の負担軽減策、国が新たな支援を検討",
+        summary: "政府は家庭の電気料金負担を軽減するため、新たな支援策を検討している。物価高が家計に与える影響を踏まえ、供給不足ではなく値上げを抑える仕組みを検討対象にしている。一方で財政負担の規模や期間については、各省庁で調整が続いている。",
+        url: "https://www.gov-online.go.jp/", fetchedAt: "2026-11-18", length: 142,
+        questions: [
+          { t:"fact", q:"政府が検討している新たな支援の目的はどれか。", a:"家庭の電気料金負担を軽減すること", w:[["電気の供給量を減らすこと","other"],["発電所を新設すること","other"],["物価をすべて下げること","term_confusion"]], e:"政府は家庭の電気料金負担を軽減するため、新たな支援策を検討している。" },
+          { t:"cause", q:"支援策が検討されている直接の理由はどれか。", a:"物価高が家計に与える影響", w:[["財政負担が重くなったこと","cause_reversal"],["供給不足が解消したこと","cause_reversal"],["電気料金が初めて導入されたこと","term_confusion"]], e:"物価高が家計に与える影響を踏まえ、供給不足ではなく値上げを抑える仕組みを検討対象にしている。" },
+          { t:"term", q:"「負担軽減策」の意味として最も近いものはどれか。", a:"家計が支払う金額の負担を小さくする策", w:[["家計の支出を禁止する策","term_confusion"],["電力会社の利益を必ず増やす策","term_confusion"],["物価を測る指標","term_confusion"]], e:"家庭の電気料金負担を軽減するため、新たな支援策を検討している。" },
+          { t:"fact", q:"支援策について、すでに決まっていると本文から言えることはどれか。", a:"検討対象と目的は示されているが、規模や期間は未調整", w:[["支援額と期間は確定している","other"],["支援は実施しないと決まった","other"],["電気料金は無料になる","term_confusion"]], e:"財政負担の規模や期間については、各省庁で調整が続いている。" },
+          { t:"cause", q:"本文が示す課題はどれか。", a:"支援策の財政負担の規模と期間を調整すること", w:[["物価の上昇を世界中で止めること","cause_reversal"],["電気を家庭で使わないこと","number_swap"],["発電所をすべて民営化すること","term_confusion"]], e:"一方で財政負担の規模や期間については、各省庁で調整が続いている。" }
+        ]
+      },
+      {
+        id: "a2", category: "science", title: "自治体の防災訓練、スマートフォンで避難経路を確認",
+        summary: "ある自治体はスマートフォンの地図機能を使った防災訓練を始めた。参加者は危険な場所を避けながら避難経路を選び、訓練後に迷いや通信の問題を共有する。目的は災害時の行動を想定し、実際に使える避難方法を見つけることだ。",
+        url: "https://www.bousai.go.jp/", fetchedAt: "2026-11-18", length: 119,
+        questions: [
+          { t:"fact", q:"自治体が始めた訓練で使う主な道具はどれか。", a:"スマートフォンの地図機能", w:[["通信衛星の操縦装置","other"],["大型の測量機","term_confusion"],["防災無線だけ","term_confusion"]], e:"スマートフォンの地図機能を使った防災訓練を始めた。" },
+          { t:"cause", q:"訓練後に参加者が共有するものはどれか。", a:"迷いや通信の問題", w:[["訓練の費用負担","other"],["避難経路をすべて削除する方法","cause_reversal"],["発災時刻の予測","term_confusion"]], e:"訓練後に迷いや通信の問題を共有する。" },
+          { t:"term", q:"本文でいう「避難経路」とは何か。", a:"危険を避けて避難場所へ向かう道筋", w:[["災害の原因を調べる地図","term_confusion"],["携帯電話の充電経路","term_confusion"],["避難できない場所を示した一覧","term_confusion"]], e:"参加者は危険な場所を避けながら避難経路を選ぶ。" },
+          { t:"fact", q:"訓練の目的として最も適切なのはどれか。", a:"災害時に使える避難方法を見つけること", w:[["スマートフォンを配ること","other"],["通信を禁止すること","other"],["訓練を競技にすること","term_confusion"]], e:"目的は災害時の行動を想定し、実際に使える避難方法を見つけることだ。" },
+          { t:"cause", q:"訓練で参加者に求められる行動はどれか。", a:"危険な場所を避けて経路を選ぶこと", w:[["迷ったら訓練をやめること","cause_reversal"],["地図をスマートフォンから外すこと","term_confusion"],["通信機器を壊すこと","number_swap"]], e:"参加者は危険な場所を避けながら避難経路を選ぶ。" }
+        ]
+      },
+      {
+        id: "a3", category: "international", title: "各国首脳、海洋ごみ削減で協力を確認",
+        summary: "褐色の海洋ごみの量は海岸や漁業に影響を及ぼしている。各国首脳は協力してごみの回収を進める方針を確認し、企業にもリサイクルしやすい製品設計を求める案を共有した。具体的な実施時期は会合後の協議を待つ。",
+        url: "https://www.env.go.jp/", fetchedAt: "2026-11-18", length: 126,
+        questions: [
+          { t:"fact", q:"首脳会合で確認された方針はどれか。", a:"海洋ごみの回収を協力して進めること", w:[["海洋ごみを海に戻すこと","cause_reversal"],["漁業をすべて止めること","term_confusion"],["企業に製品を廃止させること","term_confusion"]], e:"各国首脳は協力してごみの回収を進める方針を確認した。" },
+          { t:"cause", q:"海洋ごみ削減策が必要とされる理由はどれか。", a:"海岸や漁業に影響を及ぼしているため", w:[["協議の時期が決まったため","cause_reversal"],["企業が製品を輸入しているため","term_confusion"],["首脳会合が開かれたため","term_confusion"]], e:"海洋ごみの量は海岸や漁業に影響を及ぼしている。" },
+          { t:"term", q:"本文の「リサイクル」とは何か。", a:"使った資源や製品を再利用できる形にすること", w:[["製品を捨てずに保管すること","term_confusion"],["海ごみを増やすこと","term_confusion"],["新しい資源を掘り出すこと","term_confusion"]], e:"企業にもリサイクルしやすい製品設計を求める案を共有した。" },
+          { t:"fact", q:"企業に求められる案はどれか。", a:"リサイクルしやすい製品設計", w:[["製品の販売を禁止すること","other"],["海洋ごみを回収しないこと","other"],["漁業の規模を拡大すること","term_confusion"]], e:"企業にもリサイクルしやすい製品設計を求める案を共有した。" },
+          { t:"fact", q:"具体的な実施時期について本文が示すのはどれか。", a:"会合後の協議を待つこと", w:[["来月に実施すること","number_swap"],["すでに終了したこと","other"],["首脳会合で確定したこと","cause_reversal"]], e:"具体的な実施時期は会合後の協議を待つ。" }
+        ]
+      },
+      {
+        id: "a4", category: "society", title: "地方駅のバリアフリー工事、利用者アンケートを反映",
+        summary: "地方の駅では高齢者や車いす利用者に配慮した工事を進めるため、利用者アンケートの結果を反映する。主な要望はスロープと案内表示の追加だった。工事期間中は一部改札を閉鎖するため、利用者には別ルートの案内を案内板で示す。",
+        url: "https://www.mlit.go.jp/", fetchedAt: "2026-11-18", length: 132,
+        questions: [
+          { t:"fact", q:"駅の工事にアンケート結果を反映する目的はどれか。", a:"高齢者や車いす利用者に配慮するため", w:[["駅をすべて閉鎖するため","term_confusion"],["利用者を減らすため","other"],["列車を削減するため","cause_reversal"]], e:"地方の駅では高齢者や車いす利用者に配慮した工事を進めるため、利用者アンケートの結果を反映する。" },
+          { t:"fact", q:"利用者から多かった要望はどれか。", a:"スロープと案内表示の追加", w:[["駐車場の撤去","other"],["列車の無停止運行","term_confusion"],["売店の拡大","term_confusion"]], e:"主な要望はスロープと案内表示の追加だった。" },
+          { t:"term", q:"本文の「バリアフリー」とは何か。", a:"障害や年齢の違いで利用しにくい状態を減らすこと", w:[["料金を無料にすること","term_confusion"],["列車を新しくすること","term_confusion"],["駅員を削減すること","term_confusion"]], e:"高齢者や車いす利用者に配慮した工事を進める。" },
+          { t:"fact", q:"工事期間中に利用者へ示される案内はどれか。", a:"一部改札が閉鎖されるための別ルート", w:[["工事を延期する日程","number_swap"],["駅の撤去理由","other"],["列車の運賃割引","term_confusion"]], e:"工事期間中は一部改札を閉鎖するため、利用者には別ルートの案内を案内板で示す。" },
+          { t:"cause", q:"別ルート案内が必要な直接の理由はどれか。", a:"工事で一部改札が閉鎖されるため", w:[["利用者アンケートがなかったため","cause_reversal"],["スロープが不要になったため","cause_reversal"],["列車の速度を上げるため","term_confusion"]], e:"工事期間中は一部改札を閉鎖するため、利用者には別ルートの案内を案内板で示す。" }
+        ]
+      }
+    ];
+
+    const defaultData = { logs: [], sess: [], dx: [], lim: 30, filter: "all", actionPlans: [] };
+    let D = load();
+    let S = { v:"home", i:null, rT:0, rS:0, read:0, qs:[], n:0, t0:0, tm:null, new:[], acc:0, ag:false, del:false, period:"all" };
+
+    function load() {
+      try { return { ...defaultData, ...JSON.parse(localStorage.getItem("nu") || "{}") }; }
+      catch (_) { return structuredClone(defaultData); }
+    }
+    function save() {
+      try { localStorage.setItem("nu", JSON.stringify(D)); }
+      catch (_) { showBanner("保存できませんでした。この回の記録はブラウザを閉じると消えます。"); }
+    }
+    function showBanner(text) {
+      const el = document.getElementById("banner");
+      el.textContent = text;
+      el.classList.add("show");
+      setTimeout(() => el.classList.remove("show"), 5000);
+    }
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#039;" }[c]));
+    }
+    function formatTime(ms) {
+      const sec = Math.max(0, Math.round(ms / 1000));
+      return sec < 60 ? `${sec}秒` : `${Math.floor(sec/60)}分${sec%60}秒`;
+    }
+    function go(v) {
+      clearInterval(S.tm);
+      document.querySelectorAll(".screen").forEach(el => el.classList.remove("active"));
+      document.getElementById(v).classList.add("active");
+      document.querySelectorAll(".nav button").forEach(el => el.classList.toggle("active", el.dataset.nav === v));
+      S.v = v;
+      document.getElementById("nav").classList.toggle("hidden", ["read","quiz"].includes(v));
+      document.getElementById("backButton").hidden = v === "home";
+      if (v === "home") renderHome();
+      if (v === "read") renderRead();
+      if (v === "quiz") renderQuiz();
+      if (v === "result") renderResult();
+      if (v === "growth") renderGrowth();
+      if (v === "advisor") renderAdvisor();
+      if (v === "settings") renderSettings();
+    }
+
+    document.getElementById("backButton").addEventListener("click", () => {
+      if (S.v === "read") { S.rS = 0; S.rT = 0; go("home"); }
+      else if (S.v === "quiz") {
+        if (confirm("中断すると、この回の記録は残りません。やめますか？")) go("home");
+      } else { go("home"); }
+    });
+    document.querySelectorAll("[data-nav]").forEach(button => button.addEventListener("click", () => go(button.dataset.nav)));
+    document.addEventListener("visibilitychange", () => {
+      if (S.v !== "read") return;
+      if (document.hidden) {
+        if (S.rS) S.rT += performance.now() - S.rS;
+        S.rS = 0;
+      } else {
+        S.rS = performance.now();
+      }
+    });
+
+    function start(articleId) {
+      S.i = articles.findIndex(a => a.id === articleId);
+      S.rT = 0; S.rS = performance.now(); S.read = 0;
+      go("read");
+    }
+    function renderHome() {
+      const visible = D.filter === "all" ? articles : articles.filter(a => a.category === D.filter);
+      const latest = D.dx[D.dx.length - 1];
+      document.getElementById("home").innerHTML = `
+        <h1>今日のニュース</h1>
+        <div class="filter-row">
+          <button class="chip ${D.filter === "all" ? "active" : ""}" onclick="setFilter('all')">すべて</button>
+          ${categories.map(c => `<button class="chip ${D.filter === c.id ? "active" : ""}" onclick="setFilter('${c.id}')">${c.name}</button>`).join("")}
+        </div>
+        <div class="card"><strong>${D.sess.length}</strong>回 学習済み　／　直近の傾向：${latest ? escapeHtml(latest.typeName || "未設定") : "まだありません"}</div>
+        ${visible.map(a => `
+          <button class="card article-card" onclick="start('${a.id}')">
+            <span class="category">${categories.find(c => c.id === a.category)?.name}</span>
+            <h3>${escapeHtml(a.title)}</h3>
+            <div class="meta"><span>${a.fetchedAt}</span><span>約${Math.ceil(a.length / 500 * 60 / 60)}分</span></div>
+          </button>`).join("") || `<div class="empty">該当する記事はありません。</div>`}
+      `;
+    }
+    function setFilter(category) { D.filter = category; save(); renderHome(); }
+
+    function renderRead() {
+      const a = articles[S.i];
+      document.getElementById("read").innerHTML = `
+        <span class="category">${categories.find(c => c.id === a.category)?.name}</span>
+        <h1>${escapeHtml(a.title)}</h1>
+        <p class="summary">${escapeHtml(a.summary)}</p>
+        <a class="muted" href="${escapeHtml(a.url)}" target="_blank" rel="noopener">元記事を見る</a>
+        <div style="height:20px"></div>
+        <button class="primary" onclick="done()">読み終えた</button>
+      `;
+    }
+    function done() {
+      S.read = S.rT + (S.rS ? performance.now() - S.rS : 0);
+      S.rS = 0;
+      const a = articles[S.i];
+      S.qs = shuffle([...a.questions]);
+      S.n = 0; S.new = []; S.acc = 0;
+      go("quiz");
+    }
+
+    function shuffle(items) {
+      for (let i = items.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [items[i], items[j]] = [items[j], items[i]];
+      }
+      return items;
+    }
+    function startQ() {
+      clearInterval(S.tm);
+      const q = S.qs[S.n];
+      const choices = shuffle([{ text:q.a, dt:"ok" }, ...q.w.map(w => ({ text:w[0], dt:w[1] }))]);
+      S.t0 = performance.now();
+      document.getElementById("quiz").innerHTML = `
+        <div class="eyebrow">${S.n + 1} / ${S.qs.length}</div>
+        <h1>${escapeHtml(q.q)}</h1>
+        <div class="progress"><div id="timerBar"></div></div>
+        <p class="meta" id="timerText">残り ${D.lim} 秒</p>
+        <div class="choices">${choices.map((c, i) => `<button class="choice" onclick="pick('${c.dt === "ok" ? "ok" : c.dt}', ${i})">${escapeHtml(c.text)}</button>`).join("")}</div>
+      `;
+      const timerStart = performance.now();
+      S.tm = setInterval(() => {
+        const elapsed = performance.now() - timerStart;
+        const remain = Math.max(0, D.lim * 1000 - elapsed);
+        document.getElementById("timerBar").style.width = `${remain / (D.lim * 1000) * 100}%`;
+        document.getElementById("timerText").textContent = `残り ${Math.ceil(remain / 1000)} 秒`;
+        if (remain <= 0) pick("timeout");
+      }, 100);
+    }
+    function renderQuiz() { startQ(); }
+    function pick(dt) {
+      clearInterval(S.tm);
+      const q = S.qs[S.n];
+      const an = performance.now() - S.t0;
+      const ok = dt === "ok";
+      if (ok) S.acc++;
+      S.new.push({
+        type:q.t, ok, dt: ok ? "ok" : dt,
+        rd:S.read, an, len:articles[S.i].length,
+        sr:null, at:new Date().toISOString(), qq:q.q, ca:q.a, ev:q.e
+      });
+      S.n++;
+      if (S.n >= S.qs.length) finish(); else startQ();
+    }
+    function finish() {
+      D.logs.push(...S.new);
+      const session = { at:new Date().toISOString(), category:articles[S.i].category, accuracy:S.acc / S.qs.length, read:S.read };
+      D.sess.push(session);
+      save();
+      go("result");
+    }
+
+    function renderResult() {
+      const avgAnswer = S.new.length ? S.new.reduce((sum, x) => sum + x.an, 0) / S.new.length : 0;
+      const score = Math.round(S.acc / S.qs.length * 100);
+      const resultItems = S.new.map((x, i) => `
+        <div class="result-item ${x.ok ? "good" : "bad"}">
+          <strong>${x.ok ? "○ 正解" : "× 誤答"}　${i + 1}</strong>
+          <p>${escapeHtml(x.qq)}</p>
+          <p class="muted">正解：${escapeHtml(x.ca)}</p>
+          ${x.ok ? "" : `<div class="reason-grid" data-index="${i}">
+            ${reasonButtons()}
+          </div>`}
+          <p><strong>根拠：</strong>${escapeHtml(x.ev)}</p>
+        </div>`).join("");
+      const diagnosis = diag();
+      document.getElementById("result").innerHTML = `
+        <h1>結果・診断</h1>
+        <div class="metrics">
+          <div class="metric"><strong>${score}%</strong><span class="muted">正答率</span></div>
+          <div class="metric"><strong>${formatTime(avgAnswer)}</strong><span class="muted">平均回答</span></div>
+          <div class="metric"><strong>${formatTime(S.read)}</strong><span class="muted">読解時間</span></div>
+        </div>
+        <h2 style="margin-top:18px">問題ごとの結果</h2>
+        <div class="result-list">${resultItems}</div>
+        <div class="card">
+          <h2>診断結果</h2>
+          ${diagnosis.html}
+          ${diagnosis.main ? `
+            <h3>次の記事での課題</h3>
+            <p>${escapeHtml(diagnosis.task)}</p>
+          ` : ""}
+        </div>
+        ${diagnosis.main ? `
+          <div class="card">
+            <h3>診断は当たっていますか？</h3>
+            <div class="agree-row">
+              <button class="secondary ${S.ag ? "selected" : ""}" onclick="agree(true)">当たっている</button>
+              <button class="secondary ${S.ag === false ? "" : ""}" onclick="agree(false)">違う</button>
+            </div>
+          </div>` : ""}
+        <button class="primary" onclick="go('home')">ホームへ戻る</button>
+      `;
+    }
+    function reasonButtons() {
+      return [
+        ["skimmed","読み飛ばした"], ["term","用語が分からない"], ["cause","原因と結果が逆"], ["number","数字や名前"], ["unknown","分からない"]
+      ].map(([value,text]) => `<button class="secondary" onclick="setReason(${S.new.findIndex ? 0 : 0}, '${value}', this)">${text}</button>`).join("");
+    }
+    function setReason(index, reason, button) {
+      const group = button.closest(".reason-grid");
+      const logIndex = Number(group.dataset.index);
+      S.new[logIndex].sr = reason;
+      D.logs[D.logs.length - S.new.length + logIndex].sr = reason;
+      save();
+      group.querySelectorAll("button").forEach(b => b.classList.remove("selected"));
+      button.classList.add("selected");
+    }
+    function agree(value) {
+      const diagnosis = diag();
+      D.dx.push({ at:new Date().toISOString(), type:diagnosis.mainKey || "unknown", agreed:value });
+      save();
+      S.ag = value;
+      renderResult();
+    }
+
+    function diag() {
+      const recentErrors = D.logs.filter(x => !x.ok).slice(-CFG.windowSize);
+      if (recentErrors.length < CFG.minErrors) {
+        return { html:"<p>データ不足です。あと数問解くと診断できます。</p>", main:null, mainKey:null, task:"" };
+      }
+      const names = { skim:"読み飛ばし型", term:"用語知識不足型", cause:"因果取り違え型", number:"記憶ミス型" };
+      const points = { skim:0, term:0, cause:0, number:0 };
+      recentErrors.forEach(x => {
+        if (x.dt === "cause_reversal") points.cause += 2;
+        if (x.dt === "term_confusion") points.term += 2;
+        if (x.dt === "number_swap") points.number += 2;
+        if (x.type === "cause") points.cause += 1;
+        if (x.type === "term") points.term += 1;
+        if (x.type === "number") points.number += 1;
+        if (x.rd < (x.len / CFG.wpm * 60 * 1000) * CFG.skimFactor) points.skim += 2;
+        if (x.type === "number" && !(x.rd < (x.len / CFG.wpm * 60 * 1000) * CFG.skimFactor)) points.number += 1;
+        const avg = D.logs.length ? D.logs.reduce((sum, log) => sum + log.an, 0) / D.logs.length : x.an;
+        if (x.an >= avg * CFG.longAnswerFactor && x.type === "term") points.term += 1;
+      });
+      const total = Object.values(points).reduce((sum, value) => sum + value, 0);
+      const ranked = Object.entries(points).sort((a,b) => b[1] - a[1]);
+      const first = ranked[0], second = ranked[1];
+      const firstRate = total ? first[1] / total : 0;
+      const secondRate = total ? second[1] / total : 0;
+      if (firstRate < CFG.primaryMin) return { html:"<p>傾向は定まっていません。今後の誤答も記録して再判定します。</p>", main:null, mainKey:null, task:"" };
+      const mainName = names[first[0]];
+      const secondary = secondRate >= CFG.secondaryMin ? `／副次的傾向：${names[second[0]]}` : "";
+      const tasks = {
+        skim:"次の記事では見出しと冒頭を確認してから、読む時間を意識して読み進める。",
+        term:"読み始める前に分かりそうにない用語を1つメモし、意味を確認してから読む。",
+        cause:"次の記事では「なぜ起きたか」と「その結果」を自分の言葉で各1文にまとめる。",
+        number:"重要な数字・固有名詞を3つ選び、メモしながら読む。"
+      };
+      return { html:`<p><strong>${mainName}</strong>${secondary}</p><p class="muted">${Object.entries(points).map(([k,v]) => `${names[k]} ${v}点`).join(" ／ ")}</p>`, main:mainName, mainKey:first[0], task:tasks[first[0]] };
+    }
+
+    function renderGrowth() {
+      const valid = D.sess.filter(x => Number.isFinite(x.accuracy));
+      if (valid.length < 3) {
+        document.getElementById("growth").innerHTML = `<h1>成長記録</h1><div class="empty">あと${Math.max(0,3-valid.length)}回でグラフを表示できます。</div>`;
+        return;
+      }
+      const periodCount = S.period === "7" ? 7 : S.period === "30" ? 30 : valid.length;
+      const shown = valid.slice(-periodCount);
+      const categoryScores = {};
+      categories.forEach(c => {
+        const rows = D.sess.filter(x => x.category === c.id);
+        categoryScores[c.name] = rows.length ? Math.round(rows.reduce((sum,x) => sum + x.accuracy,0) / rows.length * 100) : 0;
+      });
+      document.getElementById("growth").innerHTML = `
+        <h1>成長記録</h1>
+        <div class="periods">
+          <button class="chip ${S.period==="7"?"active":""}" onclick="setPeriod('7')">7日</button>
+          <button class="chip ${S.period==="30"?"active":""}" onclick="setPeriod('30')">30日</button>
+          <button class="chip ${S.period==="all"?"active":""}" onclick="setPeriod('all')">全期間</button>
+        </div>
+        <div class="card"><h2>分野別理解度</h2><div class="bar-list">
+          ${Object.entries(categoryScores).map(([name,value]) => `<div class="bar-row"><span>${name}</span><div class="bar-track"><div class="bar-fill" style="width:${value}%"></div></div><strong>${value}%</strong></div>`).join("")}
+        </div></div>
+        <div class="card"><h2>正答率の推移</h2><div class="trend">${shown.map(x => `<div class="trend-bar" title="${Math.round(x.accuracy*100)}%" style="height:${Math.round(x.accuracy*100)}%"></div>`).join("")}</div></div>
+      `;
+    }
+    function setPeriod(period) { S.period = period; renderGrowth(); }
+
+    function renderAdvisor() {
+      document.getElementById("advisor").innerHTML = `
+        <h1>AIアドバイザー</h1>
+        <div class="card"><p class="muted">この記事から、自分にできる行動を考えます。</p>
+          <select id="planArticle">${articles.map((a,i)=>`<option value="${i}">${escapeHtml(a.title)}</option>`).join("")}</select>
+        </div>
+        <div class="chat" id="chat">
+          <div class="bubble">まず、この記事で自分が一番関係できる内容はどれですか？</div>
+        </div>
+        <div style="height:8px"></div>
+        <textarea id="chatText" rows="3" placeholder="考えを書いてみましょう"></textarea>
+        <button class="secondary" onclick="sendChat()" style="margin-top:8px;width:100%">送る</button>
+        <div class="card" style="margin-top:12px">
+          <h2>行動を保存</h2>
+          <input id="planText" placeholder="例：節電メニューを確認する">
+          <input id="planDate" type="date" style="margin-top:8px">
+          <button class="primary" onclick="savePlan()" style="margin-top:8px">行動として保存</button>
+        </div>
+        <h2>保存済みの行動</h2>
+        ${D.actionPlans.map((p,i)=>`<div class="card"><strong>${escapeHtml(p.text)}</strong><p class="muted">期限：${escapeHtml(p.date)} ／ ${escapeHtml(p.status)}</p>${p.status==="期限前"&&p.date && p.date<=new Date().toISOString().slice(0,10)?`<button class="secondary" onclick="reflectPlan(${i})">振り返る</button>`:""}</div>`).join("") || `<p class="muted">保存された行動はありません。</p>`}
+      `;
+    }
+    function sendChat() {
+      const input = document.getElementById("chatText");
+      if (!input.value.trim()) return;
+      const chat = document.getElementById("chat");
+      chat.insertAdjacentHTML("beforeend", `<div class="bubble user">${escapeHtml(input.value)}</div><div class="bubble">それを1日でできる小さな行動にすると、具体性が高まりやすいです。時間と期限を決めて保存してみましょう。</div>`);
+      input.value = ""; chat.scrollTop = chat.scrollHeight;
+    }
+    function savePlan() {
+      const text = document.getElementById("planText").value.trim();
+      const date = document.getElementById("planDate").value;
+      if (!text || !date) { showBanner("行動と期限を入力してください。"); return; }
+      D.actionPlans.push({ text, date, status:"期限前", reflection:"" }); save(); renderAdvisor();
+    }
+    function reflectPlan(index) {
+      const text = prompt("振り返り：結果と気づきを入力してください");
+      if (text !== null) { D.actionPlans[index].reflection=text; D.actionPlans[index].status="振り返り済み"; save(); renderAdvisor(); }
+    }
+
+    function renderSettings() {
+      document.getElementById("settings").innerHTML = `
+        <h1>設定</h1>
+        <div class="card settings-row"><div><strong>1問の制限時間</strong><p class="muted">クイズ画面で使用します</p></div>
+          <select id="limitSelect" onchange="lim(this.value)">
+            ${[20,30,45].map(v=>`<option value="${v}" ${D.lim===v?"selected":""}>${v}秒</option>`).join("")}
+          </select>
+        </div>
+        <div class="card"><h2>データ</h2>
+          <button class="secondary" onclick="exportData()" style="width:100%">JSONを書き出す</button>
+          <button class="danger" onclick="del()" style="width:100%;margin-top:8px">全データを削除</button>
+        </div>
+      `;
+    }
+    function lim(value) { D.lim = Number(value); save(); }
+    function exportData() {
+      const blob = new Blob([JSON.stringify(D,null,2)], {type:"application/json"});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = `news-read-data-${new Date().toISOString().slice(0,10)}.json`; a.click();
+      URL.revokeObjectURL(url);
+    }
+    function del() {
+      if (!S.del) { S.del=true; showBanner("もう一度押すと、すべての記録を削除します。"); return; }
+      localStorage.removeItem("nu"); D=structuredClone(defaultData); S.del=false; save(); go("home");
+    }
+
+    go("home");
+  </script>
+</body>
+</html>
